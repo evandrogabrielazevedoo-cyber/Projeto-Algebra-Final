@@ -55,12 +55,41 @@ void lerComponentesDoTerminal(Matriz *m) {
     }
 }
 
+// Le componentes de uma transformacao de um arquivo .txt (uma por linha).
+// Retorna 1 se abriu com sucesso, 0 se o arquivo nao foi encontrado.
+int lerComponentesDoArquivo(Matriz *m, char *nome) {
+    printf("\n[*] Abrindo arquivo '%s' ...\n", nome);
+    FILE *arq = fopen(nome, "r");        // abre o arquivo em modo leitura
+
+    if (arq == NULL) {                   // se nao abriu, avisa e sai
+        printf("[!] Erro: arquivo '%s' nao encontrado.\n", nome);
+        return 0;
+    }
+
+    char linha[256];
+    int i = 0;
+    printf("[+] Lendo componentes:\n");
+    // le linha por linha ate acabar o arquivo ou preencher todas as linhas
+    while (fgets(linha, sizeof(linha), arq) && i < m->linhas) {
+        linha[strcspn(linha, "\n")] = 0;      // remove o \n do final
+        printf("\tComponente %d: %s\n", i + 1, linha);
+        lerComponente(linha, m, i);           // reusa o parser que ja existe
+        i++;
+    }
+
+    fclose(arq);                         // sempre fecha o arquivo
+    return 1;
+}
+
 // Le um sistema (matriz aumentada). Retorna matriz com linhas=0 em caso de erro.
 Matriz lerSistemaDoUsuario() {
-    printf("Quantidade de equacoes (linhas): ");
+    printf("Quantidade de equacoes: ");
     int linhas = lerInteiro();
-    printf("Quantidade de colunas (variaveis + 1 do resultado): ");
-    int colunas = lerInteiro();
+    printf("Quantidade de variaveis (x, y, z...): ");
+    int variaveis = lerInteiro();
+
+    // A matriz aumentada tem uma coluna a mais: a do resultado (depois do =).
+    int colunas = variaveis + 1;
 
     Matriz m;
     if (!dimensoesValidas(linhas, colunas)) { m.linhas = 0; return m; }
@@ -70,7 +99,7 @@ Matriz lerSistemaDoUsuario() {
     return m;
 }
 
-// Le uma matriz pura (transformacao). Formatos: numero por numero ou componentes.
+// Le uma matriz pura (transformacao). Formatos: numero, componentes ou arquivo.
 Matriz lerMatrizPuraDoUsuario() {
     printf("Numero de linhas: ");
     int linhas = lerInteiro();
@@ -84,11 +113,20 @@ Matriz lerMatrizPuraDoUsuario() {
     printf("\nComo deseja digitar?\n");
     printf("\t[1] Numero por numero\n");
     printf("\t[2] Por componentes (ex: 3x - 2y)\n");
+    printf("\t[3] Ler componentes de um arquivo .txt\n");
     printf("Opcao: ");
     int formato = lerInteiro();
 
     if (formato == 2) {
         lerComponentesDoTerminal(&m);
+    } else if (formato == 3) {
+        char nome[100];
+        printf("Nome do arquivo (ex: transf.txt): ");
+        fgets(nome, sizeof(nome), stdin);
+        nome[strcspn(nome, "\n")] = 0;        // tira o \n do nome
+        if (!lerComponentesDoArquivo(&m, nome)) {
+            m.linhas = 0;   // sinaliza erro se o arquivo nao abriu
+        }
     } else {
         lerMatrizPura(&m);
     }
@@ -161,7 +199,6 @@ void opcaoCompleta() {
     printf("\n========== MATRIZ INFORMADA ==========\n");
     imprimirMatriz(&m);
 
-    // Copia para escalonar, preservando a original para autovalores.
     Matriz copia = m;
     escalonarGaussJordan(&copia, copia.colunas);
 
